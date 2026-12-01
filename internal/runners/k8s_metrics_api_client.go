@@ -18,15 +18,41 @@ import (
 	"k8s.io/client-go/rest"
 )
 
-const nodeMetricsRequestTimeout = 10 * time.Second
-
-// NewK8sMetricsApiClient returns a new k8sMetricsApiClient client
-func NewK8sMetricsApiClient(log logr.Logger) (MetricsClient, error) {
-	return &k8sMetricsApiClient{log: log}, nil
+// NewK8sMetricsApiClient returns a new k8sMetricsApiClient client.
+// qps and burst configure the client-side rate limiter of the Kubernetes client;
+// 0 keeps the client-go defaults and a negative qps disables rate limiting.
+// requestTimeout bounds the metrics request to each node.
+func NewK8sMetricsApiClient(
+	log logr.Logger, qps float32, burst int, requestTimeout time.Duration,
+) (MetricsClient, error) {
+	if burst < 0 {
+		return nil, fmt.Errorf("k8s metrics burst must not be negative, got %d", burst)
+	}
+	// client-go's NewForConfig rejects this combination, which would otherwise fail every cycle at runtime.
+	if qps > 0 && burst == 0 {
+		return nil, fmt.Errorf("k8s metrics burst must be greater than 0 when qps is greater than 0")
+	}
+	if requestTimeout <= 0 {
+		return nil, fmt.Errorf("k8s metrics request timeout must be greater than 0, got %s", requestTimeout)
+	}
+	return &k8sMetricsApiClient{
+		log:            log,
+		qps:            qps,
+		burst:          burst,
+		requestTimeout: requestTimeout,
+	}, nil
 }
 
 type k8sMetricsApiClient struct {
-	log logr.Logger
+	log            logr.Logger
+	qps            float32
+	burst          int
+	requestTimeout time.Duration
+}
+
+func (c *k8sMetricsApiClient) applyRateLimit(config *rest.Config) {
+	config.QPS = c.qps
+	config.Burst = c.burst
 }
 
 func (c *k8sMetricsApiClient) GetMetrics(ctx context.Context) (map[types.NamespacedName]*VolumeStats, error) {
@@ -36,6 +62,7 @@ func (c *k8sMetricsApiClient) GetMetrics(ctx context.Context) (map[types.Namespa
 		metrics.MetricsClientFailTotal.Increment()
 		return nil, err
 	}
+	c.applyRateLimit(config)
 
 	clientset, err := kubernetes.NewForConfig(config)
 	if err != nil {
@@ -55,7 +82,7 @@ func (c *k8sMetricsApiClient) GetMetrics(ctx context.Context) (map[types.Namespa
 		nodeNames[i] = node.Name
 	}
 
-	return gatherFromNodes(ctx, c.log, nodeNames, func(ctx context.Context, nodeName string) (map[types.NamespacedName]*VolumeStats, error) {
+	return gatherFromNodes(ctx, c.log, nodeNames, c.requestTimeout, func(ctx context.Context, nodeName string) (map[types.NamespacedName]*VolumeStats, error) {
 		return getPVCUsageFromK8sMetricsAPI(ctx, clientset, nodeName)
 	})
 }
@@ -66,6 +93,7 @@ func gatherFromNodes(
 	ctx context.Context,
 	log logr.Logger,
 	nodeNames []string,
+	requestTimeout time.Duration,
 	fetch func(ctx context.Context, nodeName string) (map[types.NamespacedName]*VolumeStats, error),
 ) (map[types.NamespacedName]*VolumeStats, error) {
 	pvcUsage := make(map[types.NamespacedName]*VolumeStats)
@@ -75,7 +103,7 @@ func gatherFromNodes(
 	var wg sync.WaitGroup
 	for _, nodeName := range nodeNames {
 		wg.Go(func() {
-			nodeCtx, cancel := context.WithTimeout(ctx, nodeMetricsRequestTimeout)
+			nodeCtx, cancel := context.WithTimeout(ctx, requestTimeout)
 			defer cancel()
 			nodePVCUsage, err := fetch(nodeCtx, nodeName)
 			if err != nil {

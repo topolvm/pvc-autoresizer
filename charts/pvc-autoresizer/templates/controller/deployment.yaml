@@ -47,6 +47,15 @@ spec:
           {{- if .Values.controller.args.useK8sMetricsApi }}
             - --use-k8s-metrics-api={{ .Values.controller.args.useK8sMetricsApi }}
           {{- end }}
+          {{- with .Values.controller.args.k8sMetricsQPS }}
+            - {{ printf "--k8s-metrics-qps=%v" . | quote }}
+          {{- end }}
+          {{- with .Values.controller.args.k8sMetricsBurst }}
+            - {{ printf "--k8s-metrics-burst=%d" (int .) | quote }}
+          {{- end }}
+          {{- with .Values.controller.args.k8sMetricsRequestTimeout }}
+            - {{ printf "--k8s-metrics-request-timeout=%s" . | quote }}
+          {{- end }}
           {{- if .Values.controller.args.namespaces }}
             - --namespaces={{ join "," .Values.controller.args.namespaces }}
           {{- end }}
