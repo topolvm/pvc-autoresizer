@@ -54,6 +54,10 @@ You must configure how `pvc-autoresizer` obtains volume usage metrics. Two suppo
   cluster can supply the stats of the local PVC. `--prometheus-label-matchers` has no effect when
   `--use-k8s-metrics-api` is true.
 - Kubernetes Metrics API: enable use of the cluster Metrics API by setting the `--use-k8s-metrics-api=true` argument.
+  The metrics of every node are fetched through the API server, so on large clusters the client-side rate limiter
+  of the Kubernetes client (client-go defaults: 5 QPS, burst 10) can delay the requests past their timeout.
+  Raise it with the `--k8s-metrics-qps` and `--k8s-metrics-burst` arguments. Set `--k8s-metrics-request-timeout`
+  (default `10s`) to change the timeout of the request to each node.
 
 `pvc-autoresizer` can be deployed to a Kubernetes cluster via `helm`.
 

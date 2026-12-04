@@ -22,6 +22,9 @@ var config struct {
 	prometheusURL             string
 	prometheusLabelMatchers   string
 	useK8sMetricsApi          bool
+	k8sMetricsQPS             float32
+	k8sMetricsBurst           int
+	k8sMetricsRequestTimeout  time.Duration
 	skipAnnotation            bool
 	development               bool
 	zapOpts                   zap.Options
@@ -62,6 +65,14 @@ func init() {
 		"Comma-separated PromQL label matchers (e.g. cluster=\"prod\") added to the volume stats queries. "+
 			"Use when the Prometheus endpoint aggregates metrics from multiple clusters.")
 	fs.BoolVar(&config.useK8sMetricsApi, "use-k8s-metrics-api", false, "Use Kubernetes metrics API instead of Prometheus")
+	fs.Float32Var(&config.k8sMetricsQPS, "k8s-metrics-qps", 0,
+		"QPS of the Kubernetes client used with --use-k8s-metrics-api. "+
+			"0 uses the client-go default (5) and a negative value disables rate limiting.")
+	fs.IntVar(&config.k8sMetricsBurst, "k8s-metrics-burst", 0,
+		"Burst of the Kubernetes client used with --use-k8s-metrics-api. 0 uses the client-go default (10). "+
+			"Must be greater than 0 when --k8s-metrics-qps is greater than 0.")
+	fs.DurationVar(&config.k8sMetricsRequestTimeout, "k8s-metrics-request-timeout", 10*time.Second,
+		"Timeout of the metrics request to each node when --use-k8s-metrics-api is true.")
 	fs.BoolVar(&config.skipAnnotation, "no-annotation-check", false, "Skip annotation check for StorageClass")
 	fs.BoolVar(&config.development, "development", false, "Use development logger config")
 	fs.BoolVar(&config.pvcMutatingWebhookEnabled, "pvc-mutating-webhook-enabled", true,

@@ -36,6 +36,9 @@ helm upgrade --create-namespace --namespace pvc-autoresizer -i pvc-autoresizer -
 | controller.annotations | object | `{}` | Annotations to be added to controller deployment. |
 | controller.args.additionalArgs | list | `[]` | Specify additional args. |
 | controller.args.interval | string | `"10s"` | Specify interval to monitor pvc capacity. Used as "--interval" option |
+| controller.args.k8sMetricsBurst | int | `0` | Burst of the Kubernetes client used with "--use-k8s-metrics-api". 0 uses the client-go default (10). Must be greater than 0 when k8sMetricsQPS is greater than 0. Used as "--k8s-metrics-burst" option |
+| controller.args.k8sMetricsQPS | int | `0` | QPS of the Kubernetes client used with "--use-k8s-metrics-api". 0 uses the client-go default (5) and a negative value disables rate limiting. Used as "--k8s-metrics-qps" option |
+| controller.args.k8sMetricsRequestTimeout | string | `""` | Timeout of the metrics request to each node with "--use-k8s-metrics-api" (e.g. `30s`). Empty uses the default (10s). Used as "--k8s-metrics-request-timeout" option |
 | controller.args.namespaces | list | `[]` | Specify namespaces to control the pvcs of. Empty for all namespaces. Used as "--namespaces" option |
 | controller.args.prometheusLabelMatchers | string | `""` | Comma-separated PromQL label matchers added to the volume stats queries (e.g. `cluster="prod"`). Use when the Prometheus endpoint aggregates metrics from multiple clusters. Used as "--prometheus-label-matchers" option |
 | controller.args.prometheusURL | string | `"http://prometheus-prometheus-oper-prometheus.prometheus.svc:9090"` | Specify Prometheus URL to query volume stats. Used as "--prometheus-url" option |
