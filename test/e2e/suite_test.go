@@ -20,6 +20,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/yaml"
 )
@@ -442,6 +443,22 @@ var _ = Describe("pvc-autoresizer", func() {
 
 		By("checking the PVC size is not mutated")
 		checkDoesNotResize(pvcName, "1Gi")
+	})
+})
+
+var _ = Describe("leader election", func() {
+	It("should hold the leader election Lease with the configured lease duration", func() {
+		Eventually(func(g Gomega) {
+			stdout, stderr, err := kubectl("-n", "pvc-autoresizer", "get", "lease", "49e22f61.topolvm.io", "-o", "json")
+			g.Expect(err).ShouldNot(HaveOccurred(), "stdout=%s, stderr=%s", stdout, stderr)
+
+			var lease coordinationv1.Lease
+			g.Expect(json.Unmarshal(stdout, &lease)).Should(Succeed())
+			g.Expect(lease.Spec.HolderIdentity).ShouldNot(BeNil())
+			g.Expect(*lease.Spec.HolderIdentity).ShouldNot(BeEmpty())
+			// test/e2e/manifests/values/*.yaml set controller.leaderElection.leaseDuration to 30s.
+			g.Expect(lease.Spec.LeaseDurationSeconds).Should(HaveValue(BeEquivalentTo(30)))
+		}).Should(Succeed())
 	})
 })
 

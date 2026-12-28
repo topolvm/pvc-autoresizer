@@ -41,6 +41,28 @@ controller:
     # controller.args.additionalArgs -- Specify additional args.
     additionalArgs: []
 
+  leaderElection:
+    # controller.leaderElection.enabled -- Enable leader election. Setting it to false requires
+    # `controller.replicas` to be 1 and switches the Deployment to the Recreate strategy, so that two controllers
+    # never run at the same time, not even during a rollout.
+    # Used as "--leader-election" option
+    enabled: true
+
+    # controller.leaderElection.leaseDuration -- Duration that non-leader candidates wait to force acquire
+    # leadership. Empty uses the controller's default (15s).
+    # Used as "--leader-election-lease-duration" option
+    leaseDuration: ""
+
+    # controller.leaderElection.renewDeadline -- Duration that the leader retries refreshing leadership before
+    # giving up. Empty uses the controller's default (10s).
+    # Used as "--leader-election-renew-deadline" option
+    renewDeadline: ""
+
+    # controller.leaderElection.retryPeriod -- Duration the clients wait between tries of actions, which is how
+    # often the leader renews its lease. Empty uses the controller's default (2s).
+    # Used as "--leader-election-retry-period" option
+    retryPeriod: ""
+
   # controller.resources -- Specify resources.
   resources:
     requests:

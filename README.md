@@ -73,6 +73,13 @@ helm install --create-namespace --namespace pvc-autoresizer pvc-autoresizer pvc-
 
 See [`charts/pvc-autoresizer/README.md`](./charts/pvc-autoresizer/README.md) for detailed Helm options and additional configuration.
 
+The controller elects a leader through a Lease, which the leader renews every 2 seconds by default. To write to the
+API server less often, lengthen the timings with the `--leader-election-lease-duration`,
+`--leader-election-renew-deadline` and `--leader-election-retry-period` arguments (Helm:
+`controller.leaderElection.leaseDuration`, `renewDeadline` and `retryPeriod`). To run a single replica without leader
+election, set `--leader-election=false` (Helm: `controller.leaderElection.enabled=false` with `controller.replicas=1`,
+which also switches the Deployment to the Recreate strategy so that a rollout never runs two controllers at once).
+
 ### How to use
 
 To allow auto volume expansion, the StorageClass of PVC need to allow volume expansion and
