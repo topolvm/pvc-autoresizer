@@ -40,6 +40,10 @@ helm upgrade --create-namespace --namespace pvc-autoresizer -i pvc-autoresizer -
 | controller.args.prometheusLabelMatchers | string | `""` | Comma-separated PromQL label matchers added to the volume stats queries (e.g. `cluster="prod"`). Use when the Prometheus endpoint aggregates metrics from multiple clusters. Used as "--prometheus-label-matchers" option |
 | controller.args.prometheusURL | string | `"http://prometheus-prometheus-oper-prometheus.prometheus.svc:9090"` | Specify Prometheus URL to query volume stats. Used as "--prometheus-url" option |
 | controller.args.useK8sMetricsApi | bool | `false` | Use Kubernetes metrics API instead of Prometheus. Used as "--use-k8s-metrics-api" option |
+| controller.leaderElection.enabled | bool | `true` | Enable leader election. Setting it to false requires `controller.replicas` to be 1 and switches the Deployment to the Recreate strategy, so that two controllers never run at the same time, not even during a rollout. Used as "--leader-election" option |
+| controller.leaderElection.leaseDuration | string | `""` | Duration that non-leader candidates wait to force acquire leadership. Empty uses the controller's default (15s). Used as "--leader-election-lease-duration" option |
+| controller.leaderElection.renewDeadline | string | `""` | Duration that the leader retries refreshing leadership before giving up. Empty uses the controller's default (10s). Used as "--leader-election-renew-deadline" option |
+| controller.leaderElection.retryPeriod | string | `""` | Duration the clients wait between tries of actions, which is how often the leader renews its lease. Empty uses the controller's default (2s). Used as "--leader-election-retry-period" option |
 | controller.nodeSelector | object | `{}` | Map of key-value pairs for scheduling pods on specific nodes. |
 | controller.podAnnotations | object | `{}` | Annotations to be added to controller pods. |
 | controller.podDisruptionBudget.enabled | bool | `true` | Specify podDisruptionBudget enabled. |

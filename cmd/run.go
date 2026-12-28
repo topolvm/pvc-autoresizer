@@ -91,8 +91,11 @@ func subMain() error {
 			},
 		},
 		HealthProbeBindAddress:  config.healthAddr,
-		LeaderElection:          true,
+		LeaderElection:          config.leaderElection,
 		LeaderElectionID:        "49e22f61.topolvm.io",
+		LeaseDuration:           &config.leaderElectionLeaseDuration,
+		RenewDeadline:           &config.leaderElectionRenewDeadline,
+		RetryPeriod:             &config.leaderElectionRetryPeriod,
 		GracefulShutdownTimeout: &graceTimeout,
 	})
 	if err != nil {

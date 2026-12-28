@@ -27,6 +27,11 @@ var config struct {
 	zapOpts                   zap.Options
 	pvcMutatingWebhookEnabled bool
 	metricsResetSizeThreshold uint64
+
+	leaderElection              bool
+	leaderElectionLeaseDuration time.Duration
+	leaderElectionRenewDeadline time.Duration
+	leaderElectionRetryPeriod   time.Duration
 }
 
 // rootCmd represents the base command when called without any subcommands
@@ -68,6 +73,17 @@ func init() {
 		"Enable the pvc mutating webhook endpoint")
 	fs.Uint64Var(&config.metricsResetSizeThreshold, "metrics-reset-size-threshold", 0,
 		"Reset metrics when their encoded size exceeds this threshold in bytes. Set 0 to disable. (default 0)")
+	fs.BoolVar(&config.leaderElection, "leader-election", true,
+		"Enables leader election. This field is required to be set to true if concurrency is greater than 1 "+
+			"at any given point in time during rollouts.")
+	fs.DurationVar(&config.leaderElectionLeaseDuration, "leader-election-lease-duration", 15*time.Second,
+		"Duration that non-leader candidates will wait to force acquire leadership. "+
+			"This is measured against time of last observed ack.")
+	fs.DurationVar(&config.leaderElectionRenewDeadline, "leader-election-renew-deadline", 10*time.Second,
+		"Duration that the acting controlplane will retry refreshing leadership before giving up. "+
+			"This is measured against time of last observed ack.")
+	fs.DurationVar(&config.leaderElectionRetryPeriod, "leader-election-retry-period", 2*time.Second,
+		"Duration the LeaderElector clients should wait between tries of actions.")
 
 	goflags := flag.NewFlagSet("zap", flag.ExitOnError)
 	config.zapOpts.BindFlags(goflags)

@@ -1,3 +1,6 @@
+{{- if and (not .Values.controller.leaderElection.enabled) (gt (int .Values.controller.replicas) 1) }}
+{{- fail "controller.leaderElection.enabled=false needs controller.replicas=1: without leader election every replica resizes PVCs" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,6 +17,10 @@ spec:
     matchLabels:
       {{- include "pvc-autoresizer.selectorLabels" . | nindent 6 }}
   replicas: {{ .Values.controller.replicas }}
+  {{- if not .Values.controller.leaderElection.enabled }}
+  strategy:
+    type: Recreate
+  {{- end }}
   template:
     metadata:
       labels:
@@ -49,6 +56,18 @@ spec:
           {{- end }}
           {{- if .Values.controller.args.namespaces }}
             - --namespaces={{ join "," .Values.controller.args.namespaces }}
+          {{- end }}
+          {{- if not .Values.controller.leaderElection.enabled }}
+            - --leader-election=false
+          {{- end }}
+          {{- with .Values.controller.leaderElection.leaseDuration }}
+            - --leader-election-lease-duration={{ . }}
+          {{- end }}
+          {{- with .Values.controller.leaderElection.renewDeadline }}
+            - --leader-election-renew-deadline={{ . }}
+          {{- end }}
+          {{- with .Values.controller.leaderElection.retryPeriod }}
+            - --leader-election-retry-period={{ . }}
           {{- end }}
           {{- with .Values.controller.args.additionalArgs -}}
             {{ toYaml . | nindent 12 }}

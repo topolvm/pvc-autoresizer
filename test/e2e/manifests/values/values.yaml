@@ -7,3 +7,7 @@ controller:
   args:
     prometheusURL: http://prometheus-k8s.monitoring.svc:9090
     interval: 1s
+  leaderElection:
+    leaseDuration: 30s
+    renewDeadline: 20s
+    retryPeriod: 5s
