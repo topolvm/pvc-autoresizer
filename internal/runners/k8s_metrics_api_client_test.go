@@ -3,10 +3,16 @@ package runners
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-logr/logr"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 func TestGatherFromNodesAllSucceed(t *testing.T) {
@@ -72,5 +78,40 @@ func TestGatherFromNodesContextCancelled(t *testing.T) {
 	cancel()
 	if _, err := gatherFromNodes(ctx, logr.Discard(), []string{"node-a", "node-b"}, fetch); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context cancellation, got %v", err)
+	}
+}
+
+func TestGatherFromNodesTimeoutStartsAfterThrottling(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/nodes/{node}/proxy/metrics", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, "# TYPE %s gauge\n%s{namespace=\"ns\",persistentvolumeclaim=%q} 1\n",
+			volumeAvailableQuery, volumeAvailableQuery, r.PathValue("node"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	// The second node waits longer than nodeMetricsRequestTimeout for a token,
+	// so it is skipped if the timeout also covers the throttling wait.
+	clientset, err := kubernetes.NewForConfig(&rest.Config{
+		Host:  srv.URL,
+		QPS:   float32(1 / (nodeMetricsRequestTimeout + 500*time.Millisecond).Seconds()),
+		Burst: 1,
+	})
+	if err != nil {
+		t.Fatalf("failed to create clientset: %v", err)
+	}
+
+	nodeNames := []string{"node-a", "node-b"}
+	got, err := gatherFromNodes(context.Background(), logr.Discard(), nodeNames,
+		func(ctx context.Context, nodeName string) (map[types.NamespacedName]*VolumeStats, error) {
+			return getPVCUsageFromK8sMetricsAPI(ctx, clientset, nodeName)
+		})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, nodeName := range nodeNames {
+		if got[types.NamespacedName{Namespace: "ns", Name: nodeName}] == nil {
+			t.Errorf("node %s was skipped, got %+v", nodeName, got)
+		}
 	}
 }

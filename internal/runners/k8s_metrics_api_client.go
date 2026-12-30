@@ -75,9 +75,7 @@ func gatherFromNodes(
 	var wg sync.WaitGroup
 	for _, nodeName := range nodeNames {
 		wg.Go(func() {
-			nodeCtx, cancel := context.WithTimeout(ctx, nodeMetricsRequestTimeout)
-			defer cancel()
-			nodePVCUsage, err := fetch(nodeCtx, nodeName)
+			nodePVCUsage, err := fetch(ctx, nodeName)
 			if err != nil {
 				if ctx.Err() != nil {
 					// caller is shutting down, not a node failure
@@ -122,7 +120,9 @@ func getPVCUsageFromK8sMetricsAPI(
 		Name(nodeName).
 		SubResource("proxy").
 		Suffix("metrics")
-	respBody, err := req.DoRaw(ctx)
+	// Request.Timeout starts after the client-side rate limiter grants a token,
+	// so nodes waiting their turn in a large cluster are not timed out.
+	respBody, err := req.Timeout(nodeMetricsRequestTimeout).DoRaw(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get stats from kubelet on node %s: %w", nodeName, err)
 	}
